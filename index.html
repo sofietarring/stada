@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stökigt rum – städa (plain vanilla JS)</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: sans-serif;
+      background: #dbeafe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    .app { width: 90%; max-width: 900px; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 10px; }
+    .btn { padding: 8px 12px; border: 1px solid #444; border-radius: 6px; background: #60a5fa; color: #fff; cursor: pointer; }
+    .room { position: relative; height: 500px; background: linear-gradient(to top,#e5e7eb 35%,#dbeafe 35%); border: 2px solid #9ca3af; border-radius: 0 0 12px 12px; overflow: hidden; }
+    .window { position: absolute; top: 20px; left: 20px; width: 140px; height: 100px; background: #93c5fd; border: 4px solid #60a5fa; }
+    .rug { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 60%; height: 70px; background: radial-gradient(circle,#fbbf24,#d97706); border-radius: 35px; }
+    .container { position: absolute; bottom: 10px; width: 150px; height: 100px; background: #f3f4f6; border: 1px dashed #555; text-align: center; padding: 6px; }
+    #bin { left: 10px; }
+    #wardrobe { right: 10px; }
+    .item { position: absolute; font-size: 28px; cursor: grab; }
+    .item:active { cursor: grabbing; }
+    #status { margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="toolbar">
+      <button class="btn" id="btnMess">Stökigt igen</button>
+      <button class="btn" id="btnTrash">Släng skräp</button>
+      <button class="btn" id="btnClothes">Lägg kläder</button>
+      <button class="btn" id="btnCleanAll">Städa allt</button>
+    </div>
+    <div class="room" id="room">
+      <div class="window"></div>
+      <div class="rug"></div>
+      <div class="container" id="bin">🗑️<br>Papperskorg</div>
+      <div class="container" id="wardrobe">👗<br>Garderob</div>
+    </div>
+    <p id="status">Tips: Dra och släpp saker i rätt behållare.</p>
+  </main>
+  <script>
+    const room=document.getElementById('room');
+    const bin=document.getElementById('bin');
+    const wardrobe=document.getElementById('wardrobe');
+    const statusEl=document.getElementById('status');
+    const CLOTHES=['👕','👖','🧦','🧢'];
+    const TRASH=['🍌','🗞️','🧃','🥡'];
+    const rand=(min,max)=>Math.random()*(max-min)+min;
+
+    function createMess(){
+      room.querySelectorAll('.item').forEach(n=>n.remove());
+      for(let i=0;i<6;i++) addItem('clothes',CLOTHES[Math.floor(Math.random()*CLOTHES.length)]);
+      for(let i=0;i<6;i++) addItem('trash',TRASH[Math.floor(Math.random()*TRASH.length)]);
+    }
+
+    function addItem(type,symbol){
+      const el=document.createElement('div');
+      el.className='item';
+      el.dataset.type=type;
+      el.textContent=symbol;
+      el.style.left=rand(20,room.clientWidth-40)+'px';
+      el.style.top=rand(60,room.clientHeight-120)+'px';
+      enableDrag(el);
+      room.appendChild(el);
+    }
+
+    function moveAllTo(type,target){
+      const items=room.querySelectorAll(`.item[data-type="${type}"]`);
+      items.forEach(el=>snapTo(el,target));
+    }
+
+    function snapTo(el,target){
+      const roomRect=room.getBoundingClientRect();
+      const t=target.getBoundingClientRect();
+      const x=rand(t.left-roomRect.left+5,t.right-roomRect.left-30);
+      const y=rand(t.top-roomRect.top+5,t.bottom-roomRect.top-30);
+      el.style.left=x+'px';
+      el.style.top=y+'px';
+    }
+
+    function cleanAll(){moveAllTo('clothes',wardrobe);moveAllTo('trash',bin);}
+
+    function enableDrag(el){
+      let offsetX,offsetY;
+      el.addEventListener('mousedown',e=>{
+        offsetX=e.offsetX;offsetY=e.offsetY;
+        function move(ev){el.style.left=(ev.pageX-room.offsetLeft-offsetX)+'px';el.style.top=(ev.pageY-room.offsetTop-offsetY)+'px';}
+        function up(){
+          document.removeEventListener('mousemove',move);
+          document.removeEventListener('mouseup',up);
+          const rect=el.getBoundingClientRect();
+          if(intersect(rect,bin.getBoundingClientRect())&&el.dataset.type==='trash') snapTo(el,bin);
+          if(intersect(rect,wardrobe.getBoundingClientRect())&&el.dataset.type==='clothes') snapTo(el,wardrobe);
+        }
+        document.addEventListener('mousemove',move);
+        document.addEventListener('mouseup',up);
+      });
+    }
+
+    function intersect(r1,r2){return !(r2.left>r1.right||r2.right<r1.left||r2.top>r1.bottom||r2.bottom<r1.top)}
+
+    document.getElementById('btnMess').addEventListener('click',createMess);
+    document.getElementById('btnTrash').addEventListener('click',()=>moveAllTo('trash',bin));
+    document.getElementById('btnClothes').addEventListener('click',()=>moveAllTo('clothes',wardrobe));
+    document.getElementById('btnCleanAll').addEventListener('click',cleanAll);
+    createMess();
+  </script>
+</body>
+</html>
